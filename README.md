@@ -1,21 +1,65 @@
-#  Network Intrusion Detection with SMOTE & Random Forest
+# Network Anomaly & Intrusion Detection with SMOTE
 
-Bu proje, ağ trafiği üzerindeki siber saldırıları (DoS, Probe, U2R, R2L) tespit etmek amacıyla geliştirilmiş çok katmanlı bir Makine Öğrenmesi (Yapay Zeka) Güvenlik Duvarı simülasyonudur.
+NSL-KDD (`KDDTrain+`) veri seti üzerindeki ciddi **sınıf dengesizliği (class imbalance)** problemini **SMOTE** ile çözerek ağ saldırılarını (`DoS`, `Probe`, `R2L`, `U2R`) yüksek doğrulukla tespit eden makine öğrenmesi projesi ve örnek tahmin servisi.
 
-##  Projenin Amacı ve Çözülen Problem
-Siber güvenlik veri setlerinde (KDDTrain+) en büyük problem **Sınıf Dengesizliğidir (Class Imbalance)**. Normal trafik ve DoS saldırıları on binlerce satır iken, sisteme tam yetkiyle sızmaya çalışan en tehlikeli saldırılar (U2R - Root yetkisi) sadece birkaç satırdır.
+## Öne Çıkanlar
 
-Standart makine öğrenmesi algoritmaları (örn: Baseline Decision Tree) bu dengesizlikte azınlık sınıflarını ezberler ve gerçek dünyada çuvallar. Bu projede:
-1. **SMOTE (Synthetic Minority Over-sampling Technique)** kullanılarak azınlık sızma saldırıları sentetik olarak çoğaltılmış ve veri dengelenmiştir.
-2. Artan karmaşıklığı yönetmek ve Overfitting'i önlemek için tek bir Karar Ağacı yerine **Random Forest (100 Ağaçlık Rastgele Orman)** mimarisi kurulmuştur.
+- **Veri Sızıntısını Önleyen Pipeline:** `ColumnTransformer` (`OneHotEncoder` + `StandardScaler`), `SMOTE` ve `RandomForestClassifier` tek bir `imblearn.pipeline.Pipeline` içinde birleştirilmiştir; sentetik örnek üretimi yalnızca eğitim katmanında uygulanır.
+- **Azınlık Sınıflarında İyileştirme:** Özellikle örnek sayısı çok düşük olan `U2R` ve `R2L` saldırı türlerinde yüksek duyarlılık ve kesinlik artışı elde edilmiştir.
+- **Ürüne Entegrasyona Hazır Yapı:** Keşifsel analiz notebook'unun yanında modüler eğitim (`src/train.py`), komut satırı tahmini (`src/predict.py`) ve FastAPI tabanlı REST uç noktası (`src/api.py`) içerir.
 
-##  Elde Edilen Başarılar (Sonuçlar)
-- Dışarıdan sisteme sızma girişimlerini içeren **R2L (Sızma) saldırılarında %99 Yakalama Oranı (Recall)** ve %100 Nokta Atışı (Precision) elde edilmiştir.
-- Baseline modelin ezberleyerek yanıldığı U2R (Root) saldırılarında, False Positive (Yanlış Alarm) oranı minimize edilerek Precision değeri %58'den **%86'ya** çıkarılmıştır.
-- Modelin kararları **Feature Importance** ve **Confusion Matrix** ısı haritalarıyla analiz edilerek şeffaflaştırılmıştır.
+## Deney Sonuçları Özeti
 
-##  Kullanılan Teknolojiler
-- **Dil:** Python
-- **Veri Manipülasyonu & Analiz:** Pandas, NumPy, Matplotlib, Seaborn
-- **Makine Öğrenmesi:** Scikit-Learn (Random Forest, Decision Tree)
-- **Veri Dengeleme:** Imbalanced-Learn (SMOTE)
+| Metrik / Sınıf | SMOTE Öncesi | SMOTE Sonrası (Random Forest) |
+|---|---|---|
+| **U2R Precision** | %58 | **%86** |
+| **R2L Recall** | Düşük (azınlık sınıfı) | **%99** |
+| **R2L Precision** | — | **%100** |
+
+## Proje Yapısı
+
+```text
+Anomaly-Detection-with-SMOTE/
+├── SMOTE_Anomaly_Detection.ipynb   # Keşifsel veri analizi, görselleştirme ve deneyler
+├── src/
+│   ├── train.py                    # Veri ön işleme + SMOTE + Random Forest eğitim betiği
+│   ├── predict.py                  # Kaydedilen modelle tekil tahmin betiği
+│   └── api.py                      # Modeli REST API olarak sunan FastAPI servisi
+├── data/                           # Veri seti dizini (KDDTrain+.txt buraya eklenir)
+├── models/                         # Eğitilen .joblib model çıktısı
+├── requirements.txt
+└── README.md
+```
+
+## Kurulum ve Çalıştırma
+
+### 1. Bağımlılıkları Yükleyin
+```bash
+git clone https://github.com/Hakan-AKILLI/Anomaly-Detection-with-SMOTE.git
+cd Anomaly-Detection-with-SMOTE
+pip install -r requirements.txt
+```
+
+### 2. Veri Setini Ekleyin
+NSL-KDD veri setinden `KDDTrain+.txt` dosyasını indirip `data/KDDTrain+.txt` yoluna yerleştirin.
+
+### 3. Modeli Eğitin ve Kaydedin
+```bash
+python src/train.py --data data/KDDTrain+.txt --output models/rf_smote_pipeline.joblib
+```
+
+### 4. Örnek Tahmin Çalıştırın (CLI veya REST API)
+Komut satırından örnek ağ trafiği kaydını test etmek için:
+```bash
+python src/predict.py --model models/rf_smote_pipeline.joblib
+```
+
+REST API olarak başlatmak için:
+```bash
+uvicorn src.api:app --reload
+```
+Servis çalıştığında `http://localhost:8000/docs` adresinden Swagger arayüzü ile `/predict` uç noktasını deneyebilirsiniz.
+
+## Kullanılan Teknolojiler
+
+Python, scikit-learn, imbalanced-learn (SMOTE), Pandas, NumPy, Matplotlib, Seaborn, Joblib, FastAPI
